@@ -12,33 +12,48 @@ See [PLAN.md](PLAN.md) for the architecture, data model and design decisions.
 
 ---
 
-## Quick start (Docker)
+## Quick start
 
-Requirements: [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+Requirements: [Docker Desktop](https://www.docker.com/products/docker-desktop/) (running) and Node.js.
+
+**1. Start MongoDB + the backend in Docker** (from the project folder):
 
 ```bash
-docker compose up --build
+docker compose up -d --build
+```
+
+**2. Start the UI with npm** (in a second terminal):
+
+```bash
+cd frontend-service
+npm install          # first time only
+npm run dev
 ```
 
 | What | URL |
 |---|---|
-| **App (UI)** | http://localhost:8080 |
-| Mock endpoints | `http://localhost:8080/mock/<your-path>` |
+| **App (UI)** | http://localhost:5173 |
+| Mock endpoints | `http://localhost:5173/mock/<your-path>` (or `http://localhost:8000/mock/<your-path>`) |
 | Backend API + Swagger docs | http://localhost:8000/docs |
+
+Vite forwards `/api`, `/mock`, `/health` and `/docs` to the backend on port 8000.
 
 On first start, a few **demo mocks** are created (users CRUD, a slow payment gateway and a disabled endpoint), so you can try things straight away:
 
 ```bash
-curl -i http://localhost:8080/mock/api/users
-curl -i http://localhost:8080/mock/api/users/42
-curl -i -X POST http://localhost:8080/mock/api/users -H "Content-Type: application/json" -d '{"name":"Charlie"}'
-curl -i http://localhost:8080/mock/api/orders        # disabled mock -> 503
-curl -i http://localhost:8080/mock/does/not/exist    # no mock -> 404 (still recorded)
+curl -i http://localhost:8000/mock/api/users
+curl -i http://localhost:8000/mock/api/users/42
+curl -i -X POST http://localhost:8000/mock/api/users -H "Content-Type: application/json" -d '{"name":"Charlie"}'
+curl -i http://localhost:8000/mock/api/orders        # disabled mock -> 503
+curl -i http://localhost:8000/mock/does/not/exist    # no mock -> 404 (still recorded)
 ```
 
 Then open **History** in the UI to inspect and replay these requests.
 
-Stop with `Ctrl+C` or `docker compose down`. Add `-v` to also delete the database volume.
+Stop the UI with `Ctrl+C`, and the containers with `docker compose down`. Add `-v` to also delete the database volume.
+
+> Want the UI in Docker too (built app served by nginx on http://localhost:8080)?
+> `docker compose --profile ui up --build`
 
 ### Run the backend tests
 
