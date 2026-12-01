@@ -15,12 +15,14 @@ services:
       retries: 10
       start_period: 10s
 
-  backend:
+  backend: # Node.js + Express (see backend-service/Dockerfile)
     build:
       context: ./backend-service
       target: runtime
     restart: unless-stopped
     environment:
+      PORT: 8000
+      # Inside Docker, MongoDB is reached by its service name "mongo" (not localhost).
       MONGO_URI: mongodb://mongo:27017
       MONGO_DB: ${MONGO_DB:-mock_sandbox}
       HISTORY_TTL_DAYS: ${HISTORY_TTL_DAYS:-0}
@@ -42,7 +44,7 @@ services:
       backend:
         condition: service_healthy
 
-  # Runs the backend test suite against the Mongo container:
+  # Runs the backend Jest test suite against the Mongo container:
   #   docker compose --profile test run --rm backend-tests
   backend-tests:
     profiles: ["test"]

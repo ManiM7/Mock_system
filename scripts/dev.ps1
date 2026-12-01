@@ -1,6 +1,6 @@
 # Local development without building Docker images for the app:
 #   - MongoDB runs in Docker (only the database container)
-#   - backend runs with auto-reload on http://localhost:8000
+#   - backend (Node.js) runs with auto-restart on http://localhost:8000
 #   - frontend runs with Vite hot reload on http://localhost:5173
 #
 # Usage (from the project root):  powershell -ExecutionPolicy Bypass -File scripts\dev.ps1
@@ -13,10 +13,9 @@ docker compose up -d mongo
 if (-not $?) { Write-Host "Could not start MongoDB. Is Docker Desktop running?" -ForegroundColor Red; exit 1 }
 
 $backend = Join-Path $root "backend-service"
-if (-not (Test-Path (Join-Path $backend ".venv"))) {
-    Write-Host "Creating Python virtual environment..." -ForegroundColor Cyan
-    python -m venv (Join-Path $backend ".venv")
-    & (Join-Path $backend ".venv\Scripts\python.exe") -m pip install -r (Join-Path $backend "requirements-dev.txt")
+if (-not (Test-Path (Join-Path $backend "node_modules"))) {
+    Write-Host "Installing backend dependencies..." -ForegroundColor Cyan
+    Push-Location $backend; npm install; Pop-Location
 }
 
 $frontend = Join-Path $root "frontend-service"
@@ -25,7 +24,7 @@ if (-not (Test-Path (Join-Path $frontend "node_modules"))) {
     Push-Location $frontend; npm install; Pop-Location
 }
 
-Start-Process powershell -WorkingDirectory $backend -ArgumentList "-NoExit", "-Command", ".\.venv\Scripts\uvicorn.exe app.main:app --reload --port 8000"
+Start-Process powershell -WorkingDirectory $backend -ArgumentList "-NoExit", "-Command", "npm run dev"
 Start-Process powershell -WorkingDirectory $frontend -ArgumentList "-NoExit", "-Command", "npm run dev"
 
 Write-Host ""

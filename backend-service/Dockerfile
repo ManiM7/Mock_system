@@ -1,27 +1,27 @@
-FROM python:3.12-slim AS base
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
+# ---- base: production dependencies only ----
+FROM node:26-alpine AS base
+ENV NODE_ENV=production
 WORKDIR /app
-COPY requirements.txt .
-RUN pip install -r requirements.txt
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev && npm cache clean --force
 
 # ---- test image: `docker compose --profile test run --rm backend-tests` ----
 FROM base AS test
-COPY requirements-dev.txt pyproject.toml ./
-RUN pip install -r requirements-dev.txt
-COPY app ./app
+ENV NODE_ENV=test
+RUN npm ci --include=dev
+COPY eslint.config.js .prettierrc.json ./
+COPY src ./src
 COPY tests ./tests
-CMD ["pytest", "-v"]
+CMD ["npm", "test"]
 
 # ---- runtime image ----
 FROM base AS runtime
-COPY app ./app
-RUN useradd --system --no-create-home appuser
-USER appuser
+COPY src ./src
+# The official Node image ships an unprivileged "node" user.
+USER node
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=3s --retries=5 \
-  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"
-# --proxy-headers so the real client IP / host from the nginx proxy are recorded in the history
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+  CMD node -e "fetch('http://127.0.0.1:8000/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+# Run node directly (not through npm) so it receives Docker's stop signal and shuts down cleanly.
+# The real client IP behind the nginx proxy comes from X-Forwarded-For ("trust proxy" in src/app.js).
+CMD ["node", "src/server.js"]
