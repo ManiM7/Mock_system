@@ -107,10 +107,9 @@ const queryBool = z.preprocess((v) => {
   return v;
 }, z.boolean());
 
-const queryInt = z.preprocess(
-  (v) => (typeof v === "string" && /^\s*[+-]?\d+\s*$/.test(v) ? Number(v) : v),
-  z.int(),
-);
+/** Whole number from the query string, e.g. queryInt(z.int().min(1)) */
+const queryInt = (inner = z.int()) =>
+  z.preprocess((v) => (typeof v === "string" && /^\s*[+-]?\d+\s*$/.test(v) ? Number(v) : v), inner);
 
 /** ISO date-time; a value without a time zone is read as UTC (like PyMongo does). */
 const queryDate = z.preprocess((v) => {

@@ -4,7 +4,9 @@ const express = require("express");
 const { settings } = require("./config");
 const { cors } = require("./cors");
 const { notFoundHandler, errorHandler } = require("./errors");
+const historyRouter = require("./history/router");
 const mocksRouter = require("./mocks/router");
+const { serveMock } = require("./runtime/router");
 
 // Parse JSON bodies, also when the client sends no Content-Type (FastAPI accepted that too).
 const isJson = (req) => {
@@ -23,6 +25,10 @@ function createApp() {
   // JSON parsing only for the management API; the mock runner reads raw bytes itself.
   app.use("/api", express.json({ limit: "20mb", type: isJson }));
   app.use("/api/mocks", mocksRouter);
+  app.use("/api/history", historyRouter);
+  // Mock runner. "*path" is Express 5's named wildcard: /mock/users/42 -> req.params.path = ["users", "42"]
+  app.all("/mock", serveMock);
+  app.all("/mock/*path", serveMock);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
