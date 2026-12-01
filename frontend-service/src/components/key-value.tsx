@@ -1,67 +1,36 @@
+// Headers / query parameters: an editor (for the mock form) and a read-only table (for history).
 import { PlusIcon, Trash2Icon } from "lucide-react";
 
-import type { KeyValue } from "@/api/types";
+import type { Header } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/form-controls";
-import { cn } from "@/lib/utils";
 
-const COMMON_HEADERS = [
-  "Content-Type",
-  "Cache-Control",
-  "Location",
-  "Set-Cookie",
-  "Retry-After",
-  "Access-Control-Allow-Origin",
-  "WWW-Authenticate",
-  "ETag",
-];
-
-export function KeyValueEditor({
-  value,
-  onChange,
-  namePlaceholder = "Header name",
-  valuePlaceholder = "Value",
-  addLabel = "Add header",
-}: {
-  value: KeyValue[];
-  onChange: (value: KeyValue[]) => void;
-  namePlaceholder?: string;
-  valuePlaceholder?: string;
-  addLabel?: string;
-}) {
-  const update = (i: number, patch: Partial<KeyValue>) =>
-    onChange(value.map((kv, idx) => (idx === i ? { ...kv, ...patch } : kv)));
+export function KeyValueEditor({ value, onChange }: { value: Header[]; onChange: (value: Header[]) => void }) {
+  const update = (index: number, change: Partial<Header>) =>
+    onChange(value.map((item, i) => (i === index ? { ...item, ...change } : item)));
 
   return (
     <div className="space-y-2">
-      <datalist id="common-headers">
-        {COMMON_HEADERS.map((h) => (
-          <option key={h} value={h} />
-        ))}
-      </datalist>
-      {value.map((kv, i) => (
+      {value.map((item, i) => (
         <div key={i} className="flex items-center gap-2">
           <Input
-            value={kv.name}
+            value={item.name}
             onChange={(e) => update(i, { name: e.target.value })}
-            placeholder={namePlaceholder}
-            list="common-headers"
+            placeholder="Header name (e.g. Content-Type)"
             className="h-8 flex-[2] font-mono text-[13px]"
-            aria-label={`${namePlaceholder} ${i + 1}`}
           />
           <Input
-            value={kv.value}
+            value={item.value}
             onChange={(e) => update(i, { value: e.target.value })}
-            placeholder={valuePlaceholder}
+            placeholder="Value"
             className="h-8 flex-[3] font-mono text-[13px]"
-            aria-label={`${valuePlaceholder} ${i + 1}`}
           />
           <Button
             type="button"
             variant="ghost"
             size="icon-sm"
             onClick={() => onChange(value.filter((_, idx) => idx !== i))}
-            aria-label="Remove"
+            aria-label="Remove header"
           >
             <Trash2Icon className="text-muted-foreground" />
           </Button>
@@ -69,36 +38,24 @@ export function KeyValueEditor({
       ))}
       <Button type="button" variant="outline" size="xs" onClick={() => onChange([...value, { name: "", value: "" }])}>
         <PlusIcon />
-        {addLabel}
+        Add header
       </Button>
     </div>
   );
 }
 
-export function KeyValueTable({
-  items,
-  empty = "None",
-  className,
-}: {
-  items: KeyValue[];
-  empty?: string;
-  className?: string;
-}) {
+export function KeyValueTable({ items, empty }: { items: Header[]; empty: string }) {
   if (!items.length) return <p className="text-sm text-muted-foreground italic">{empty}</p>;
   return (
-    <div className={cn("overflow-hidden rounded-md border", className)}>
-      <table className="w-full text-[13px]">
-        <tbody className="divide-y">
-          {items.map((kv, i) => (
-            <tr key={i} className="align-top">
-              <td className="w-[38%] bg-muted/40 px-3 py-1.5 font-mono font-medium break-all text-muted-foreground">
-                {kv.name}
-              </td>
-              <td className="px-3 py-1.5 font-mono break-all">{kv.value}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <table className="w-full overflow-hidden rounded-md border text-[13px]">
+      <tbody className="divide-y">
+        {items.map((item, i) => (
+          <tr key={i} className="align-top">
+            <td className="w-[38%] bg-muted/50 px-3 py-1.5 font-mono break-all text-muted-foreground">{item.name}</td>
+            <td className="px-3 py-1.5 font-mono break-all">{item.value}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

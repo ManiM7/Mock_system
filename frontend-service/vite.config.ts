@@ -10,30 +10,14 @@ export default defineConfig({
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },
   },
-  build: {
-    chunkSizeWarningLimit: 800,
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          if (!id.includes("node_modules")) return;
-          if (id.includes("@codemirror") || id.includes("@lezer") || id.includes("@uiw")) return "codemirror";
-          if (id.includes("radix-ui") || id.includes("@radix-ui")) return "radix";
-          if (id.includes("lucide-react")) return "icons";
-          return "vendor";
-        },
-      },
-    },
-  },
+  build: { chunkSizeWarningLimit: 800 },
   server: {
     port: 5173,
+    // Forward API and mock calls to the backend, so the UI and the mocks share one address.
     proxy: {
       "/api": { target: backend, changeOrigin: true },
-      // Regex so that the /mocks UI route is NOT proxied, only /mock and /mock/...
-      // "\\?" so the regex receives "\?" (a literal "?"); a single "\?" crashes the dev server.
+      // Only /mock and /mock/... (not the /mocks page of the UI). "\\?" = a literal "?".
       "^/mock(/|$|\\?)": { target: backend, changeOrigin: true },
-      "/health": { target: backend, changeOrigin: true },
-      "/docs": { target: backend, changeOrigin: true },
-      "/openapi.json": { target: backend, changeOrigin: true },
     },
   },
 });
