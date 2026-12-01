@@ -29,7 +29,8 @@ export default defineConfig({
     proxy: {
       "/api": { target: backend, changeOrigin: true },
       // Regex so that the /mocks UI route is NOT proxied, only /mock and /mock/...
-      "^/mock(/|$|\?)": { target: backend, changeOrigin: true },
+      // "\\?" so the regex receives "\?" (a literal "?"); a single "\?" crashes the dev server.
+      "^/mock(/|$|\\?)": { target: backend, changeOrigin: true },
       "/health": { target: backend, changeOrigin: true },
       "/docs": { target: backend, changeOrigin: true },
       "/openapi.json": { target: backend, changeOrigin: true },
