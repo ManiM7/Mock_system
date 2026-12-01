@@ -7,7 +7,7 @@ services:
     volumes:
       - mongo-data:/data/db
     ports:
-      - "27017:27017" # exposed so the backend can also be run locally outside Docker
+      - "27017:27017" # so the backend can also run outside Docker
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 10s
@@ -16,20 +16,16 @@ services:
       start_period: 10s
 
   backend: # Node.js + Express (see backend-service/Dockerfile)
-    build:
-      context: ./backend-service
-      target: runtime
+    build: ./backend-service
     restart: unless-stopped
     environment:
       PORT: 8000
       # Inside Docker, MongoDB is reached by its service name "mongo" (not localhost).
       MONGO_URI: mongodb://mongo:27017
       MONGO_DB: ${MONGO_DB:-mock_sandbox}
-      HISTORY_TTL_DAYS: ${HISTORY_TTL_DAYS:-0}
       SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
-      CORS_ORIGINS: http://localhost:5173,http://localhost:8080
     ports:
-      - "8000:8000" # direct access to the API / mocks / Swagger docs
+      - "8000:8000" # API + mock endpoints
     depends_on:
       mongo:
         condition: service_healthy
@@ -38,26 +34,12 @@ services:
   # To run it in Docker anyway (nginx on :8080):  docker compose --profile ui up --build
   frontend:
     profiles: ["ui"]
-    build:
-      context: ./frontend-service
+    build: ./frontend-service
     restart: unless-stopped
     ports:
       - "${APP_PORT:-8080}:80"
     depends_on:
       backend:
-        condition: service_healthy
-
-  # Runs the backend Jest test suite against the Mongo container:
-  #   docker compose --profile test run --rm backend-tests
-  backend-tests:
-    profiles: ["test"]
-    build:
-      context: ./backend-service
-      target: test
-    environment:
-      TEST_MONGO_URI: mongodb://mongo:27017/?serverSelectionTimeoutMS=5000
-    depends_on:
-      mongo:
         condition: service_healthy
 
 volumes:

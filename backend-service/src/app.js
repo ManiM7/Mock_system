@@ -1,59 +1,34 @@
-// Builds the Express application (without starting it), so tests can use it directly.
+// The Express app: connects URLs to the code that handles them.
 const express = require("express");
-const swaggerUi = require("swagger-ui-express");
 
-const { settings } = require("./config");
-const { cors } = require("./cors");
-const db = require("./db");
-const { notFoundHandler, errorHandler } = require("./errors");
-const { spec } = require("./openapi");
-const historyRouter = require("./history/router");
-const mocksRouter = require("./mocks/router");
-const { serveMock } = require("./runtime/router");
+const mocksRouter = require("./routes/mocks");
+const historyRouter = require("./routes/history");
+const { handleMockRequest } = require("./runner");
 
-// Parse JSON bodies, also when the client sends no Content-Type (FastAPI accepted that too).
-const isJson = (req) => {
-  const type = req.headers["content-type"];
-  return !type || /^application\/([\w.-]+\+)?json\b/i.test(type);
-};
+const app = express();
 
-// Swagger UI page for /docs. swagger-ui-express links its files relatively ("./swagger-ui.css"),
-// which only works at "/docs/". The frontend's nginx forwards exactly "/docs" and "/api/...",
-// so the page links to its files under /api/docs/ instead; that way it works on port 8000 and 8080.
-const DOCS_ASSETS = "/api/docs/";
-const docsHtml = swaggerUi
-  .generateHTML(spec, { customSiteTitle: `${settings.appName} - API docs` })
-  .replace(/(href|src)="\.\//g, `$1="${DOCS_ASSETS}`);
+// Management API used by the UI (JSON in, JSON out).
+app.use("/api", express.json({ limit: "5mb" }));
+app.use("/api/mocks", mocksRouter);
+app.use("/api/history", historyRouter);
 
-function createApp() {
-  const app = express();
-  app.disable("x-powered-by");
-  // Behind the nginx proxy: take the client IP / protocol from X-Forwarded-* headers.
-  app.set("trust proxy", true);
+// Used by Docker to check that the backend is up.
+app.get("/health", (_req, res) => res.json({ status: "ok" }));
 
-  app.use(cors(settings.corsOrigins));
+// The mock APIs themselves. The body is read as plain text, whatever its type.
+const readBodyAsText = express.text({ type: () => true, limit: "5mb" });
+app.all("/mock", readBodyAsText, handleMockRequest);
+app.all("/mock/*path", readBodyAsText, handleMockRequest);
 
-  app.get("/health", async (_req, res) => {
-    await db.ping(); // fails (500) when MongoDB is unreachable
-    res.json({ status: "ok" });
-  });
+// Unknown URL
+app.use((_req, res) => res.status(404).json({ error: "Not found" }));
 
-  // API docs
-  app.get("/openapi.json", (_req, res) => res.json(spec));
-  app.get("/docs", (_req, res) => res.type("html").send(docsHtml));
-  app.use(DOCS_ASSETS, swaggerUi.serveFiles(spec));
+// Any error thrown in a route ends up here.
+app.use((err, _req, res, _next) => {
+  if (err.name === "CastError") return res.status(404).json({ error: "Not found" }); // bad id in the URL
+  if (err.status) return res.status(err.status).json({ error: err.message }); // e.g. invalid JSON
+  console.error(err);
+  res.status(500).json({ error: "Internal server error" });
+});
 
-  // JSON parsing only for the management API; the mock runner reads raw bytes itself.
-  app.use("/api", express.json({ limit: "20mb", type: isJson }));
-  app.use("/api/mocks", mocksRouter);
-  app.use("/api/history", historyRouter);
-  // Mock runner. "*path" is Express 5's named wildcard: /mock/users/42 -> req.params.path = ["users", "42"]
-  app.all("/mock", serveMock);
-  app.all("/mock/*path", serveMock);
-
-  app.use(notFoundHandler);
-  app.use(errorHandler);
-  return app;
-}
-
-module.exports = { createApp };
+module.exports = app;

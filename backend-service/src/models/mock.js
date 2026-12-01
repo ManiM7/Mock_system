@@ -1,48 +1,35 @@
-// The "mocks" collection: one document per mock API (method + path) with its response scenarios.
-// Field names stay snake_case so existing data and the frontend keep working unchanged.
-// Input validation happens with Zod (src/mocks/schemas.js); this schema only describes storage.
-const { Schema, model } = require("mongoose");
+// A mock API: when someone calls METHOD /mock<path>, we answer with this response.
+const mongoose = require("mongoose");
 
-const keyValueSchema = new Schema({ name: String, value: String }, { _id: false, id: false });
+const headerSchema = new mongoose.Schema({ name: String, value: String }, { _id: false });
 
-const scenarioSchema = new Schema(
+const mockSchema = new mongoose.Schema(
   {
-    id: String,
     name: String,
-    status_code: Number,
-    headers: [keyValueSchema],
+    method: String, // GET, POST, PUT, PATCH, DELETE
+    path: String, // e.g. /api/users
+    status_code: Number, // e.g. 200
+    headers: [headerSchema], // e.g. [{ name: "Content-Type", value: "application/json" }]
     body: String,
-    delay_ms: Number,
-  },
-  { _id: false, id: false },
-);
-
-const mockSchema = new Schema(
-  {
-    name: String,
-    description: String,
-    method: String,
-    path: String,
+    delay_ms: Number, // wait this long before answering
     enabled: Boolean,
-    scenarios: [scenarioSchema],
-    active_scenario_id: { type: String, default: null },
-    // Path with parameter names erased ("/users/:"), so /users/:id and /users/:userId clash.
-    path_key: String,
-    created_at: Date,
-    updated_at: Date,
   },
   {
     collection: "mocks",
-    versionKey: false, // no "__v" field: documents look exactly like before the migration
-    id: false,
-    autoIndex: false, // indexes are created explicitly in db.js
+    versionKey: false,
+    timestamps: { createdAt: "created_at", updatedAt: "updated_at" },
+    // Send "id" instead of "_id" to the frontend.
+    toJSON: {
+      transform: (_doc, ret) => {
+        ret.id = ret._id.toString();
+        delete ret._id;
+        return ret;
+      },
+    },
   },
 );
 
-// One mock per method + path shape.
-mockSchema.index({ method: 1, path_key: 1 }, { unique: true });
-mockSchema.index({ updated_at: -1 });
+// Only one mock per method + path.
+mockSchema.index({ method: 1, path: 1 }, { unique: true });
 
-const Mock = model("Mock", mockSchema);
-
-module.exports = { Mock };
+module.exports = mongoose.model("Mock", mockSchema);

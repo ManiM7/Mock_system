@@ -1,27 +1,15 @@
-// ESLint finds likely bugs (unused variables, typos in names, ...).
-// Prettier handles formatting, so eslint-config-prettier turns off ESLint's style rules.
+// ESLint finds likely bugs; Prettier handles formatting.
 const js = require("@eslint/js");
 const globals = require("globals");
 const prettier = require("eslint-config-prettier");
 
 module.exports = [
-  { ignores: ["node_modules/", "coverage/"] },
+  { ignores: ["node_modules/"] },
   js.configs.recommended,
   {
     files: ["**/*.js"],
-    languageOptions: {
-      ecmaVersion: 2024,
-      sourceType: "commonjs",
-      globals: { ...globals.node },
-    },
-    rules: {
-      // `const { id, ...rest } = obj` is a normal way to drop a field, so allow it.
-      "no-unused-vars": ["error", { argsIgnorePattern: "^_", ignoreRestSiblings: true }],
-    },
-  },
-  {
-    files: ["tests/**/*.js"],
-    languageOptions: { globals: { ...globals.jest } },
+    languageOptions: { ecmaVersion: 2024, sourceType: "commonjs", globals: globals.node },
+    rules: { "no-unused-vars": ["error", { argsIgnorePattern: "^_" }] },
   },
   prettier,
 ];

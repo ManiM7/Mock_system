@@ -1,32 +1,22 @@
-// Entry point: connect to MongoDB, add demo data, then start listening for HTTP requests.
-const { createApp } = require("./app");
-const { settings } = require("./config");
-const db = require("./db");
-const log = require("./logger");
+// Start: connect to MongoDB, add demo mocks, then listen for requests.
+const mongoose = require("mongoose");
+
+const app = require("./app");
+const config = require("./config");
 const { seedDemoData } = require("./seed");
 
-async function main() {
-  await db.connect();
-  if (settings.seedDemoData) await seedDemoData();
+async function start() {
+  await mongoose.connect(config.mongoUri, { dbName: config.mongoDb });
+  console.log(`Connected to MongoDB database "${config.mongoDb}"`);
 
-  const server = createApp().listen(settings.port, "0.0.0.0", () => {
-    log.info(`Backend listening on http://localhost:${settings.port}  (API docs: /docs)`);
+  if (config.seedDemoData) await seedDemoData();
+
+  app.listen(config.port, () => {
+    console.log(`Backend running on http://localhost:${config.port}`);
   });
-
-  // Stop cleanly on Ctrl+C or "docker stop": finish open requests, then close the database.
-  const shutdown = (signal) => {
-    log.info(`${signal} received, shutting down`);
-    server.close(async () => {
-      await db.disconnect();
-      process.exit(0);
-    });
-    setTimeout(() => process.exit(0), 10_000).unref(); // don't wait forever (e.g. a 60 s mock delay)
-  };
-  process.on("SIGINT", shutdown);
-  process.on("SIGTERM", shutdown);
 }
 
-main().catch((err) => {
-  log.error("Could not start the backend:", err);
+start().catch((err) => {
+  console.error("Could not start the backend:", err.message);
   process.exit(1);
 });
