@@ -15,7 +15,8 @@ module.exports = [
       globals: { ...globals.node },
     },
     rules: {
-      "no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
+      // `const { id, ...rest } = obj` is a normal way to drop a field, so allow it.
+      "no-unused-vars": ["error", { argsIgnorePattern: "^_", ignoreRestSiblings: true }],
     },
   },
   {

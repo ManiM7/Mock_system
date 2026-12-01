@@ -2,6 +2,7 @@
 // Responses use the same JSON shapes as FastAPI, because the frontend reads them:
 //   { "detail": "Mock not found" }                                  (most errors)
 //   { "detail": [{ "type", "loc", "msg", "input" }, ...] }          (422 validation errors)
+const log = require("./logger");
 
 /** An error that should be sent to the client with a given status code. */
 class HttpError extends Error {
@@ -36,7 +37,7 @@ function errorHandler(err, _req, res, _next) {
   if (err.type === "entity.too.large") {
     return res.status(413).json({ detail: "Request body is too large" });
   }
-  console.error(err);
+  log.error(err);
   res.status(500).type("text/plain").send("Internal Server Error");
 }
 

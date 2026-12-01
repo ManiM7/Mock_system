@@ -2,16 +2,17 @@
 const mongoose = require("mongoose");
 
 const { settings } = require("./config");
+const log = require("./logger");
 const { Mock } = require("./models/mock");
 const { RequestLog } = require("./models/requestLog");
 
 const TTL_INDEX_NAME = "timestamp_ttl";
 
-async function connect(uri = settings.mongoUri, dbName = settings.mongoDb) {
-  await mongoose.connect(uri, { dbName, autoIndex: false });
+async function connect(uri = settings.mongoUri, dbName = settings.mongoDb, driverOptions = {}) {
+  await mongoose.connect(uri, { ...driverOptions, dbName, autoIndex: false });
   await ping();
   await ensureIndexes(settings.historyTtlDays);
-  console.info(`Connected to MongoDB database '${dbName}'`);
+  log.info(`Connected to MongoDB database '${dbName}'`);
   return mongoose.connection;
 }
 
@@ -39,7 +40,7 @@ async function ensureIndexes(historyTtlDays) {
       try {
         await logs.createIndex({ timestamp: 1 }, { name: TTL_INDEX_NAME, expireAfterSeconds: seconds });
       } catch (err) {
-        console.warn(`Could not create TTL index: ${err.message}`);
+        log.warn(`Could not create TTL index: ${err.message}`);
       }
     }
   } else if (ttl) {
