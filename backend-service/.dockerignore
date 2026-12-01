@@ -3,13 +3,3 @@ coverage
 .env
 Dockerfile
 .dockerignore
-# old Python files (removed after the migration)
-.venv
-__pycache__
-*.pyc
-.pytest_cache
-.ruff_cache
-app
-*.py
-requirements*.txt
-pyproject.toml

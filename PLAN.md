@@ -2,6 +2,10 @@
 
 > Status: **implemented**. See README.md for how to run it.
 > Date: 2026-12-01
+>
+> **Update (2026-12-01): the backend was migrated from Python/FastAPI to Node.js/Express.**
+> All routes, request/response formats, status codes and MongoDB collections (`mocks`, `request_logs`)
+> are unchanged, so the frontend and existing data work as before. Section 2 lists the current backend stack.
 
 ---
 
@@ -45,20 +49,20 @@ Out of scope: authentication and user accounts.
 
 **Alternatives considered:** MUI and Ant Design (heavier and harder to restyle), Chakra UI (fine, but shadcn + Tailwind is the more current and flexible pairing), Next.js (SSR is not needed for an internal SPA, so Vite is simpler).
 
-### Backend (Python microservices)
+### Backend (Node.js)
 
 | Concern | Choice | Why |
 |---|---|---|
-| Language | **Python 3.12** | Requested; already installed |
-| Web framework | **FastAPI** | Async, fast, automatic OpenAPI/Swagger docs, Pydantic validation |
-| ASGI server | **Uvicorn** | Standard server for FastAPI |
-| MongoDB driver | **PyMongo async API** (`AsyncMongoClient`) | Official driver; native asyncio (Motor is deprecated). Pydantic models validate data going in and out, with no extra ODM layer |
-| Validation / settings | **Pydantic v2 + pydantic-settings** | Config through `.env` |
-| Test HTTP client | **httpx** (async) | Used by pytest to call the API |
-| Testing | **pytest + pytest-asyncio + httpx** | API tests for each service |
-| Lint / format | **ruff** | One fast tool for both |
+| Runtime | **Node.js 26 LTS** (Docker image `node:26-alpine`; works on Node ≥ 22) | Current LTS release |
+| Web framework | **Express 5** | Small, well known; async errors reach the error handler automatically; named wildcard routes (`/mock/*path`) |
+| MongoDB | **Mongoose** | Models for `mocks` and `request_logs` (same field names as before, no `__v`) |
+| Validation | **Zod** | Request validation; errors are translated to FastAPI's `{"detail": [...]}` shape the frontend reads |
+| Settings | **dotenv** | Config through `.env` / environment variables |
+| API docs | **swagger-ui-express** | Swagger UI at `/docs`, spec at `/openapi.json` (request schemas generated from Zod) |
+| Testing | **Jest + Supertest** | API tests against a temporary MongoDB database per test |
+| Lint / format | **ESLint + Prettier** | |
 
-**Alternatives considered:** Django/DRF (too heavy and sync-first), Flask (no native async or validation), Node/Express (you asked for Python).
+The first version of the backend was Python (FastAPI, PyMongo, Pydantic, pytest). It is kept in the git history.
 
 ### Database
 
@@ -95,7 +99,7 @@ Out of scope: authentication and user accounts.
                │                             │
                ▼                             ▼
 ┌──────────────────────────────────────────────────────┐
-│  backend-service (FastAPI)  :8000                    │
+│  backend-service (Express)  :8000                    │
 │                                                      │
 │  ┌──────────────┐ ┌────────────────┐ ┌─────────────┐ │
 │  │ mocks module │ │ runtime module │ │ history     │ │
@@ -119,7 +123,7 @@ Out of scope: authentication and user accounts.
 | Service | Port | Responsibilities |
 |---|---|---|
 | **frontend-service** | 8080 (Docker) / 5173 (dev) | Dashboard UI; reverse proxy for `/api` and `/mock` to the backend |
-| **backend-service** | 8000 | One FastAPI app, organised into three internal modules (routers) |
+| **backend-service** | 8000 | One Express app, organised into three internal modules (routers) |
 
 Modules inside **backend-service**:
 
@@ -282,15 +286,17 @@ mock application/
 │   ├── nginx.conf                # serves the build + proxies /api and /mock
 │   ├── Dockerfile
 │   └── vite.config.ts
-└── backend-service/              # FastAPI
-    ├── app/
-    │   ├── main.py               # app factory, routers, lifespan (DB init)
-    │   ├── core/                 # config (pydantic-settings), database, logging
-    │   ├── mocks/                # router.py, service.py, models.py, schemas.py
-    │   ├── runtime/              # router.py, matcher.py, handler.py
-    │   └── history/              # router.py, service.py, models.py, schemas.py
-    ├── tests/
-    ├── requirements.txt
+└── backend-service/              # Node.js + Express
+    ├── src/
+    │   ├── server.js             # entry point (connect DB, seed, listen)
+    │   ├── app.js                # Express app, CORS, routes, /health, /docs
+    │   ├── config.js, db.js      # settings (dotenv), Mongoose connection + indexes
+    │   ├── models/               # mock.js, requestLog.js
+    │   ├── mocks/                # router.js, service.js, schemas.js (Zod)
+    │   ├── runtime/              # router.js (/mock/*path), engine.js
+    │   └── history/              # router.js, service.js
+    ├── tests/                    # Jest + Supertest
+    ├── package.json
     ├── .env.example
     └── Dockerfile
 ```

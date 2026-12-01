@@ -5,7 +5,7 @@ A web app for creating mock APIs, calling them like real endpoints, and inspecti
 | | |
 |---|---|
 | **frontend-service** | React 19 · TypeScript · Vite · Tailwind CSS v4 · shadcn/ui (Radix) · TanStack Query · React Hook Form + Zod · CodeMirror |
-| **backend-service** | Python 3.12 · FastAPI · PyMongo (async) · Pydantic v2 |
+| **backend-service** | Node.js 26 LTS · Express 5 · Mongoose · Zod · Jest + Supertest · ESLint + Prettier · swagger-ui-express |
 | **Database** | MongoDB 7 |
 
 See [PLAN.md](PLAN.md) for the architecture, data model and design decisions.
@@ -87,9 +87,9 @@ Or manually:
 docker compose up -d mongo
 
 cd backend-service
-python -m venv .venv
-.venv\Scripts\pip install -r requirements-dev.txt     # (Linux/macOS: .venv/bin/pip)
-.venv\Scripts\uvicorn app.main:app --reload --port 8000
+copy .env.example .env                                 # optional (Linux/macOS: cp); defaults work too
+npm install
+npm run dev                                            # http://localhost:8000, restarts on file changes
 
 cd frontend-service
 npm install
@@ -102,14 +102,19 @@ Backend tests (with Mongo on localhost:27017):
 
 ```bash
 cd backend-service
-.venv\Scripts\python -m pytest
+npm test                 # Jest + Supertest; each test uses its own temporary database
+npm run lint             # ESLint
+npm run format           # Prettier
 ```
+
+Use `TEST_MONGO_URI` to point the tests at another MongoDB.
 
 ### Configuration (backend environment variables)
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `MONGO_URI` | `mongodb://localhost:27017` | MongoDB connection string (an Atlas URI works too) |
+| `PORT` | `8000` | Port the backend listens on |
+| `MONGO_URI` | `mongodb://localhost:27017` | MongoDB connection string (an Atlas URI works too). Inside Docker: `mongodb://mongo:27017` |
 | `MONGO_DB` | `mock_sandbox` | Database name |
 | `CORS_ORIGINS` | `http://localhost:5173,http://localhost:8080` | Origins allowed to call the API directly |
 | `HISTORY_TTL_DAYS` | `0` | Automatically delete history older than N days (0 = keep forever) |
@@ -133,8 +138,9 @@ cd backend-service
 | POST | `/api/history/{id}/replay` | Replay; returns the new entry |
 | DELETE | `/api/history` | Clear all (or `?mock_id=` for one mock) |
 | GET | `/health` | Health check |
+| GET | `/docs`, `/openapi.json` | Swagger UI and the OpenAPI document |
 
-Full interactive docs: http://localhost:8000/docs
+Full interactive docs: http://localhost:8000/docs (or http://localhost:8080/docs through the app)
 
 ---
 
@@ -145,14 +151,20 @@ Full interactive docs: http://localhost:8000/docs
 ├── PLAN.md                     # design document
 ├── scripts/dev.ps1             # local dev launcher
 ├── backend-service/
-│   ├── app/
-│   │   ├── main.py             # FastAPI app, CORS, routers, startup
-│   │   ├── seed.py             # demo mocks
-│   │   ├── core/               # config, database + indexes, path matching
+│   ├── src/
+│   │   ├── server.js           # entry point: connect to MongoDB, seed, listen
+│   │   ├── app.js              # Express app: CORS, routes, /health, /docs
+│   │   ├── config.js           # settings from .env / environment
+│   │   ├── db.js               # Mongoose connection + indexes
+│   │   ├── models/             # Mongoose models: mocks, request_logs
+│   │   ├── paths.js            # path matching (/users/:id)
+│   │   ├── validation.js       # Zod helpers, FastAPI-style 422 errors
+│   │   ├── seed.js             # demo mocks
+│   │   ├── openapi.js          # Swagger / OpenAPI description
 │   │   ├── mocks/              # /api/mocks: schemas, service, router
-│   │   ├── runtime/            # /mock/*: matching engine + router
+│   │   ├── runtime/            # /mock/*path: matching engine + handler
 │   │   └── history/            # /api/history: list, details, replay
-│   └── tests/
+│   └── tests/                  # Jest + Supertest
 └── frontend-service/
     ├── nginx.conf              # serves the SPA, proxies /api and /mock to backend
     └── src/
