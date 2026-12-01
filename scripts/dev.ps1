@@ -28,6 +28,5 @@ Start-Process powershell -WorkingDirectory $backend -ArgumentList "-NoExit", "-C
 Start-Process powershell -WorkingDirectory $frontend -ArgumentList "-NoExit", "-Command", "npm run dev"
 
 Write-Host ""
-Write-Host "UI:        http://localhost:5173" -ForegroundColor Green
-Write-Host "API docs:  http://localhost:8000/docs" -ForegroundColor Green
+Write-Host "UI:        see the address printed in the UI window (usually http://localhost:5173)" -ForegroundColor Green
 Write-Host "Mocks at:  http://localhost:5173/mock/<path>  (or http://localhost:8000/mock/<path>)" -ForegroundColor Green
