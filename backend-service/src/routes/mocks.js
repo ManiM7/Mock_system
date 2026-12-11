@@ -49,14 +49,14 @@ function readMock(req, res) {
   return data;
 }
 
-/** Save, turning "duplicate method + path" into a friendly 409 error. */
-async function saveOrConflict(res, save, data) {
+/** Save, turning "duplicate method + path" into a friendly 409 error. Returns undefined on conflict. */
+function saveOrConflict(res, save) {
   try {
-    return await save();
+    return save();
   } catch (err) {
-    if (err.code === 11000) {
-      res.status(409).json({ error: `A mock for ${data.method} ${data.path} already exists` });
-      return null;
+    if (err instanceof Mock.DuplicateMockError) {
+      res.status(409).json({ error: err.message });
+      return undefined;
     }
     throw err;
   }
@@ -64,35 +64,34 @@ async function saveOrConflict(res, save, data) {
 
 const router = express.Router();
 
-router.get("/", async (_req, res) => {
-  res.json(await Mock.find().sort({ created_at: -1 }));
+router.get("/", (_req, res) => {
+  res.json(Mock.list());
 });
 
-router.get("/:id", async (req, res) => {
-  const mock = await Mock.findById(req.params.id);
+router.get("/:id", (req, res) => {
+  const mock = Mock.findById(req.params.id);
   if (!mock) return res.status(404).json({ error: "Mock not found" });
   res.json(mock);
 });
 
-router.post("/", async (req, res) => {
+router.post("/", (req, res) => {
   const data = readMock(req, res);
   if (!data) return;
-  const mock = await saveOrConflict(res, () => Mock.create(data), data);
+  const mock = saveOrConflict(res, () => Mock.create(data));
   if (mock) res.status(201).json(mock);
 });
 
-router.put("/:id", async (req, res) => {
+router.put("/:id", (req, res) => {
   const data = readMock(req, res);
   if (!data) return;
-  const save = () => Mock.findByIdAndUpdate(req.params.id, data, { returnDocument: "after" });
-  const mock = await saveOrConflict(res, save, data);
-  if (mock === null && !res.headersSent) return res.status(404).json({ error: "Mock not found" });
-  if (mock) res.json(mock);
+  const mock = saveOrConflict(res, () => Mock.update(req.params.id, data));
+  if (mock === undefined) return; // 409 already sent
+  if (mock === null) return res.status(404).json({ error: "Mock not found" });
+  res.json(mock);
 });
 
-router.delete("/:id", async (req, res) => {
-  const mock = await Mock.findByIdAndDelete(req.params.id);
-  if (!mock) return res.status(404).json({ error: "Mock not found" });
+router.delete("/:id", (req, res) => {
+  if (!Mock.remove(req.params.id)) return res.status(404).json({ error: "Mock not found" });
   res.status(204).end();
 });
 

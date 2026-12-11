@@ -27,7 +27,7 @@ function guessContentType(body) {
  */
 async function runMock(request, replayOf = null) {
   const start = Date.now();
-  const mock = await Mock.findOne({ method: request.method, path: request.path });
+  const mock = Mock.findByRoute(request.method, request.path);
 
   let status;
   let headers;
@@ -50,9 +50,9 @@ async function runMock(request, replayOf = null) {
     if (!hasContentType && body) headers.push({ name: "Content-Type", value: guessContentType(body) });
   }
 
-  const log = await RequestLog.create({
+  const log = RequestLog.create({
     timestamp: new Date(),
-    mock_id: mock ? mock._id : null,
+    mock_id: mock ? mock.id : null,
     mock_name: mock ? mock.name : null,
     is_replay: replayOf !== null,
     replay_of: replayOf,

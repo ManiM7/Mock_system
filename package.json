@@ -1,0 +1,15 @@
+{
+  "name": "mock-sandbox",
+  "private": true,
+  "description": "Mock & Replay Sandbox: run everything with Node.js only (no Docker)",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "setup": "npm install --prefix backend-service && npm install --prefix frontend-service",
+    "dev": "node scripts/dev.js",
+    "build": "npm run build --prefix frontend-service",
+    "start": "npm start --prefix backend-service",
+    "test": "npm test --prefix backend-service && npm run lint --prefix backend-service && npm run typecheck --prefix frontend-service"
+  }
+}

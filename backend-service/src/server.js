@@ -1,22 +1,33 @@
-// Start: connect to MongoDB, add demo mocks, then listen for requests.
-const mongoose = require("mongoose");
-
+// Start: open the SQLite database, add demo mocks, then listen for requests.
 const app = require("./app");
 const config = require("./config");
+const db = require("./db");
 const { seedDemoData } = require("./seed");
 
-async function start() {
-  await mongoose.connect(config.mongoUri, { dbName: config.mongoDb });
-  console.log(`Connected to MongoDB database "${config.mongoDb}"`);
+function start() {
+  db.open(config.dbFile);
+  console.log(`Using SQLite database ${config.dbFile}`);
 
-  if (config.seedDemoData) await seedDemoData();
+  if (config.seedDemoData) seedDemoData();
 
-  app.listen(config.port, () => {
+  const server = app.listen(config.port, () => {
     console.log(`Backend running on http://localhost:${config.port}`);
+    if (app.locals.servesUi) console.log(`UI available at  http://localhost:${config.port}`);
   });
+
+  // Close the database cleanly on Ctrl+C or when stopped, so nothing is left half-written.
+  const stop = () => {
+    server.close();
+    db.close();
+    process.exit(0);
+  };
+  process.on("SIGINT", stop);
+  process.on("SIGTERM", stop);
 }
 
-start().catch((err) => {
+try {
+  start();
+} catch (err) {
   console.error("Could not start the backend:", err.message);
   process.exit(1);
-});
+}

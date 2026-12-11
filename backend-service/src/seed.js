@@ -1,4 +1,5 @@
 // Example mocks, added only when the database has no mocks yet.
+const db = require("./db");
 const Mock = require("./models/mock");
 
 const JSON_HEADER = [{ name: "Content-Type", value: "application/json" }];
@@ -53,9 +54,9 @@ const DEMO_MOCKS = [
   },
 ];
 
-async function seedDemoData() {
-  if ((await Mock.countDocuments()) > 0) return;
-  await Mock.create(DEMO_MOCKS);
+function seedDemoData() {
+  if (Mock.count() > 0) return;
+  db.transaction(() => DEMO_MOCKS.forEach((mock) => Mock.create(mock)));
   console.log(`Added ${DEMO_MOCKS.length} demo mocks`);
 }
 

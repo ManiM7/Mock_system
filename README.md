@@ -5,8 +5,8 @@ Create fake (mock) APIs, call them like real APIs, and see every request in a hi
 | Part | Technology |
 |---|---|
 | **frontend-service** (UI) | React + TypeScript, Vite, Tailwind CSS, Radix UI, TanStack Query, axios |
-| **backend-service** (API) | Node.js, Express 5, Mongoose, Zod |
-| **Database** | MongoDB |
+| **backend-service** (API) | Node.js, Express 5, Zod |
+| **Database** | SQLite (built into Node.js, one file, nothing to install) |
 
 ## What it does
 
@@ -26,23 +26,18 @@ Create fake (mock) APIs, call them like real APIs, and see every request in a hi
 
 ## Run it
 
-Requirements: [Docker Desktop](https://www.docker.com/products/docker-desktop/) (running) and Node.js.
+Requirements: **Node.js 22.5 or newer**. That's all: no Docker and no database server.
+The data is kept in one SQLite file, `backend-service/data/mock-sandbox.db`, created on first start
+(using the SQLite engine built into Node.js).
 
-**1. Database + backend (Docker)**, from the project folder:
-
-```bash
-docker compose up -d --build
-```
-
-**2. UI (npm)**, in a second terminal:
+From the project folder:
 
 ```bash
-cd frontend-service
-npm install        # first time only
-npm run dev
+npm run setup      # first time only: installs backend + frontend libraries
+npm run dev        # backend (auto-restart) + UI (hot reload) in one terminal
 ```
 
-Open the address it prints (usually http://localhost:5173).
+Open http://localhost:5173. Stop both with `Ctrl+C`.
 
 On first start, 4 demo mocks are added. Try them:
 
@@ -55,29 +50,38 @@ curl.exe -i http://localhost:8000/mock/not/there      # 404 (no mock)
 
 (`curl.exe` in PowerShell; just `curl` on macOS/Linux.) Then open **History** in the UI.
 
-**Stop:** `Ctrl+C` in the UI terminal, then `docker compose down`.
-`docker compose down -v` also deletes the database (all mocks and history).
-
-Optional: run the UI in Docker too (nginx on http://localhost:8080): `docker compose --profile ui up -d --build`.
-
-### Backend without Docker
-
-With MongoDB running on `localhost:27017`:
+### One server, one port (no dev tools running)
 
 ```bash
-cd backend-service
-npm install
-npm run dev        # http://localhost:8000
+npm run build      # builds the UI into frontend-service/dist
+npm start          # http://localhost:8000 serves the UI, the API and the mocks
 ```
 
-Settings (environment variables or `backend-service/.env`, see `.env.example`):
+### Other commands
+
+| Command (from the project folder) | What it does |
+|---|---|
+| `npm test` | Backend API tests (in-memory database), lint, and UI type check |
+| `npm run dev --prefix backend-service` | Backend only |
+| `npm run dev --prefix frontend-service` | UI only |
+
+**Reset all data:** stop the backend and delete the `backend-service/data` folder.
+**Back up:** copy `backend-service/data/mock-sandbox.db` while the backend is stopped.
+
+Settings (environment variables or `backend-service/.env`, see `backend-service/.env.example`):
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `PORT` | `8000` | Backend port |
-| `MONGO_URI` | `mongodb://localhost:27017` | MongoDB address (in Docker: `mongodb://mongo:27017`) |
-| `MONGO_DB` | `mock_sandbox` | Database name |
+| `DB_FILE` | `backend-service/data/mock-sandbox.db` | SQLite database file |
 | `SEED_DEMO_DATA` | `true` | Add the demo mocks when there are no mocks |
+| `UI_DIST` | `frontend-service/dist` | Built UI served by the backend (when it exists) |
+
+### Moving data from the old MongoDB/Docker version
+
+`backend-service/scripts/import-mongo-export.js` imports `mongoexport --jsonArray` files of the
+`mocks` and `request_logs` collections (ids are kept, already-imported rows are skipped). See the
+comment at the top of the script.
 
 ## API
 
@@ -112,15 +116,20 @@ Example mock (body of `POST /api/mocks`):
 ## Project structure
 
 ```
-├── docker-compose.yml        # MongoDB + backend (+ optional UI)
+├── package.json              # setup / dev / build / start / test for the whole project
+├── scripts/dev.js            # starts backend + UI together (npm run dev)
 ├── backend-service/
+│   ├── data/                 # the SQLite database (created on first start, not in git)
+│   ├── test/api.test.js      # API tests (npm test)
+│   ├── scripts/              # import-mongo-export.js (one-time move from MongoDB)
 │   └── src/
-│       ├── server.js         # start: connect to MongoDB, add demo mocks, listen
-│       ├── app.js            # which URL goes to which code
+│       ├── server.js         # start: open the database, add demo mocks, listen
+│       ├── app.js            # which URL goes to which code (+ serves the built UI)
+│       ├── db.js             # SQLite: open the file, create the tables
 │       ├── runner.js         # calls to /mock/...: find mock, delay, respond, save history
 │       ├── routes/mocks.js   # /api/mocks (with input checks)
 │       ├── routes/history.js # /api/history (+ replay)
-│       ├── models/           # mock.js, requestLog.js (MongoDB documents)
+│       ├── models/           # mock.js, requestLog.js (database reads and writes)
 │       ├── seed.js           # demo mocks
 │       └── config.js         # settings
 └── frontend-service/

@@ -1,40 +1,82 @@
 // One history entry: a request that reached /mock/... and the response we sent back.
-const mongoose = require("mongoose");
+// Stored in the "request_logs" table (see db.js).
+const { randomUUID } = require("node:crypto");
 
-const pairSchema = new mongoose.Schema({ name: String, value: String }, { _id: false });
+const db = require("../db");
 
-const requestLogSchema = new mongoose.Schema(
-  {
-    timestamp: Date,
-    mock_id: mongoose.Schema.Types.ObjectId, // null when no mock matched
-    mock_name: String,
-    is_replay: Boolean,
-    replay_of: mongoose.Schema.Types.ObjectId, // the original entry, for replays
+// Columns of the history list: headers and bodies are left out (they are in the details).
+const SUMMARY_COLUMNS =
+  "id, timestamp, mock_id, mock_name, is_replay, replay_of, method, path, query, status_code, duration_ms";
 
-    // Request
-    method: String,
-    path: String,
-    query: [pairSchema], // ?page=2 -> [{ name: "page", value: "2" }]
-    headers: [pairSchema],
-    body: String,
+/** Database row -> the object the API sends. */
+function fromRow(row) {
+  if (!row) return null;
+  const log = {
+    id: row.id,
+    timestamp: row.timestamp,
+    mock_id: row.mock_id,
+    mock_name: row.mock_name,
+    is_replay: row.is_replay === 1,
+    replay_of: row.replay_of,
+    method: row.method,
+    path: row.path,
+    query: JSON.parse(row.query),
+    status_code: row.status_code,
+    duration_ms: row.duration_ms,
+  };
+  if ("headers" in row) {
+    log.headers = JSON.parse(row.headers);
+    log.body = row.body;
+    log.response_headers = JSON.parse(row.response_headers);
+    log.response_body = row.response_body;
+  }
+  return log;
+}
 
-    // Response
-    status_code: Number,
-    response_headers: [pairSchema],
-    response_body: String,
-    duration_ms: Number, // execution time, including the delay
-  },
-  {
-    collection: "request_logs",
-    versionKey: false,
-    toJSON: {
-      transform: (_doc, ret) => {
-        ret.id = ret._id.toString();
-        delete ret._id;
-        return ret;
-      },
-    },
-  },
-);
+/** Newest first, without headers and bodies. */
+function listSummaries(limit = 200) {
+  return db
+    .get()
+    .prepare(`SELECT ${SUMMARY_COLUMNS} FROM request_logs ORDER BY timestamp DESC, rowid DESC LIMIT ?`)
+    .all(limit)
+    .map(fromRow);
+}
 
-module.exports = mongoose.model("RequestLog", requestLogSchema);
+function findById(id) {
+  return fromRow(db.get().prepare("SELECT * FROM request_logs WHERE id = ?").get(id));
+}
+
+function create(entry) {
+  const id = randomUUID();
+  db.get()
+    .prepare(
+      `INSERT INTO request_logs (id, timestamp, mock_id, mock_name, is_replay, replay_of, method, path, query,
+         headers, body, status_code, response_headers, response_body, duration_ms)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      id,
+      (entry.timestamp ?? new Date()).toISOString(),
+      entry.mock_id ?? null,
+      entry.mock_name ?? null,
+      entry.is_replay ? 1 : 0,
+      entry.replay_of ?? null,
+      entry.method,
+      entry.path,
+      JSON.stringify(entry.query ?? []),
+      JSON.stringify(entry.headers ?? []),
+      entry.body ?? "",
+      entry.status_code,
+      JSON.stringify(entry.response_headers ?? []),
+      entry.response_body ?? "",
+      entry.duration_ms,
+    );
+  return findById(id);
+}
+
+/** Delete every entry; returns how many were deleted. */
+function clear() {
+  return Number(db.get().prepare("DELETE FROM request_logs").run().changes);
+}
+
+module.exports = { listSummaries, findById, create, clear };
