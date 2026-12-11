@@ -69,7 +69,7 @@ export function MocksPage() {
         {!!mocks.data?.length && (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="border-b text-left text-xs text-muted-foreground">
+              <thead className="border-b bg-muted/60 text-left text-xs text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3 font-medium">On</th>
                   <th className="px-4 py-3 font-medium">Method</th>
@@ -81,7 +81,7 @@ export function MocksPage() {
               </thead>
               <tbody className="divide-y">
                 {mocks.data.map((mock) => (
-                  <tr key={mock.id} className={mock.enabled ? "" : "opacity-60"}>
+                  <tr key={mock.id} className={`transition-colors hover:bg-muted/40 ${mock.enabled ? "" : "opacity-60"}`}>
                     <td className="px-4 py-3">
                       <Switch
                         checked={mock.enabled}
@@ -93,13 +93,16 @@ export function MocksPage() {
                       <MethodBadge method={mock.method} />
                     </td>
                     <td className="px-4 py-3">
-                      <div className="font-mono">{mock.path}</div>
-                      <div className="text-xs text-muted-foreground">{mock.name}</div>
+                      <div className="font-mono text-[15px] font-medium break-all">{mock.path}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {mock.name}
+                        {!mock.enabled && " · off, answers 503"}
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       <StatusBadge code={mock.status_code} />
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground">{mock.delay_ms} ms</td>
+                    <td className="px-4 py-3 font-mono text-[13px] whitespace-nowrap text-muted-foreground">{mock.delay_ms} ms</td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-1">
                         <Button variant="ghost" size="icon-sm" title="Copy URL" onClick={() => copyToClipboard(mockUrl(mock.path))}>

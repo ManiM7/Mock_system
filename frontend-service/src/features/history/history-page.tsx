@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, EmptyState } from "@/components/ui/misc";
 import { ConfirmDialog } from "@/components/ui/overlays";
-import { queryString } from "@/lib/utils";
+import { cn, queryString } from "@/lib/utils";
 
 import { RequestDetail } from "./request-detail";
 
@@ -55,7 +55,7 @@ export function HistoryPage() {
         {!!history.data?.length && (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="border-b text-left text-xs text-muted-foreground">
+              <thead className="border-b bg-muted/60 text-left text-xs text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3 font-medium">Time</th>
                   <th className="px-4 py-3 font-medium">Method</th>
@@ -72,9 +72,15 @@ export function HistoryPage() {
                     <tr
                       key={log.id}
                       onClick={() => setSelectedId(log.id)}
-                      className={`cursor-pointer hover:bg-muted/50 ${log.id === selectedId ? "bg-accent" : ""}`}
+                      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setSelectedId(log.id))}
+                      tabIndex={0}
+                      className={cn(
+                        "cursor-pointer border-l-2 transition-colors hover:bg-muted/50",
+                        log.is_replay ? "border-l-replay" : "border-l-transparent",
+                        log.id === selectedId && "bg-accent",
+                      )}
                     >
-                      <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">
+                      <td className="px-4 py-3 font-mono text-[13px] whitespace-nowrap text-muted-foreground">
                         {new Date(log.timestamp).toLocaleTimeString()}
                       </td>
                       <td className="px-4 py-3">
@@ -84,13 +90,13 @@ export function HistoryPage() {
                         {log.path}
                         {query && <span className="text-muted-foreground">?{query}</span>}
                         {log.is_replay && (
-                          <Badge className="ml-2 border-violet-200 bg-violet-50 font-sans text-violet-700">Replay</Badge>
+                          <Badge className="ml-2 border-replay/30 bg-replay/10 font-sans text-replay">Replay</Badge>
                         )}
                       </td>
                       <td className="px-4 py-3">
                         <StatusBadge code={log.status_code} />
                       </td>
-                      <td className="px-4 py-3 text-muted-foreground">{log.duration_ms} ms</td>
+                      <td className="px-4 py-3 font-mono text-[13px] whitespace-nowrap text-muted-foreground">{log.duration_ms} ms</td>
                       <td className="px-4 py-3 text-muted-foreground">{log.mock_name ?? "—"}</td>
                     </tr>
                   );

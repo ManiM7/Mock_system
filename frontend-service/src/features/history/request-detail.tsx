@@ -69,7 +69,7 @@ export function RequestDetail({ id, onSelect }: { id: string | null; onSelect: (
               </span>
               <StatusBadge code={log.status_code} />
               <span className="text-sm text-muted-foreground">{log.duration_ms} ms</span>
-              {log.is_replay && <Badge className="border-violet-200 bg-violet-50 text-violet-700">Replay</Badge>}
+              {log.is_replay && <Badge className="border-replay/30 bg-replay/10 text-replay">Replay</Badge>}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -88,7 +88,7 @@ export function RequestDetail({ id, onSelect }: { id: string | null; onSelect: (
               Mock: {log.mock_name ?? <span className="italic">none matched</span>}
             </p>
 
-            <h2 className="border-b pb-1 text-base font-semibold">Request</h2>
+            <h2 className="border-b-2 border-foreground/80 pb-1 text-base font-semibold">Request</h2>
             <Section title="Query parameters">
               <KeyValueTable items={log.query} empty="No query parameters" />
             </Section>
@@ -99,7 +99,7 @@ export function RequestDetail({ id, onSelect }: { id: string | null; onSelect: (
               <Body text={log.body} />
             </Section>
 
-            <h2 className="border-b pb-1 text-base font-semibold">Response</h2>
+            <h2 className="border-b-2 border-foreground/80 pb-1 text-base font-semibold">Response</h2>
             <Section title="Status">
               <StatusBadge code={log.status_code} />
             </Section>

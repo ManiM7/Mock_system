@@ -1,27 +1,32 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* Colors used by the components (e.g. bg-primary, text-muted-foreground). */
+/* Colors used by the components (e.g. bg-primary, text-muted-foreground).
+   A cool, neutral base so the method and status colors carry the meaning. */
 :root {
-  --background: oklch(0.985 0.002 264);
-  --foreground: oklch(0.21 0.02 264);
-  --card: oklch(1 0 0);
-  --primary: oklch(0.51 0.23 277);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.955 0.006 264);
-  --secondary-foreground: oklch(0.25 0.02 264);
-  --muted: oklch(0.955 0.006 264);
-  --muted-foreground: oklch(0.52 0.02 264);
-  --accent: oklch(0.945 0.012 277);
-  --accent-foreground: oklch(0.25 0.02 264);
-  --destructive: oklch(0.577 0.215 27);
-  --border: oklch(0.91 0.008 264);
-  --input: oklch(0.89 0.008 264);
-  --ring: oklch(0.51 0.23 277);
-  --success: oklch(0.6 0.15 155);
+  --background: #f3f4f0; /* paper */
+  --foreground: #1b2129; /* ink */
+  --card: #ffffff;
+  --primary: #2346d8; /* cobalt: main actions, focus */
+  --primary-foreground: #ffffff;
+  --secondary: #e8eae4;
+  --secondary-foreground: #1b2129;
+  --muted: #eceee9;
+  --muted-foreground: #5c6570;
+  --accent: #e3e8fb;
+  --accent-foreground: #1a3299;
+  --destructive: #c8323c;
+  --border: #cdd2ca; /* rule */
+  --input: #c3c9c0;
+  --ring: #2346d8;
+  --success: #2f8a5b;
+  --replay: #7a3fc4; /* replay links only */
 }
 
 @theme inline {
+  --font-sans: "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -38,6 +43,7 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-success: var(--success);
+  --color-replay: var(--replay);
 }
 
 @layer base {
@@ -50,6 +56,21 @@
     @apply h-full;
   }
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-background font-sans text-foreground antialiased;
+    font-feature-settings: "ss01";
+  }
+  /* Clear keyboard focus everywhere, not only on form fields. */
+  a:focus-visible,
+  tr:focus-visible {
+    @apply rounded-sm outline-2 outline-offset-2 outline-ring;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }
